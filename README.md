@@ -29,6 +29,9 @@ An end-to-end automated clinic receptionist and appointment management assistant
 | **Cancel_Appointment** | Google Sheets OAuth2 | Operation: `Update Row` matching on `Booking_ID` (`Status = Cancelled`). |
 | **Daily Reminder Schedule** | Schedule Trigger + Sheets | Runs daily at 10:00 AM, sends Telegram alerts, and updates `Reminder_Sent` to `Yes`. |
 
+![Workflow Architecture](workflow.png)
+
+
 > [!NOTE]
 > **How to Import:** Download `Clinic_AI_Assistant.json` from this repository, open your **n8n** workspace, create a new workflow, and import the JSON file via the top-right menu.
 
