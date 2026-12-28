@@ -1,0 +1,989 @@
+{
+  "name": "Clinic_AI_Assistant_Base -hand off",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "id": "929c3348-9bf4-4d1c-bbd2-a90b940b645f",
+      "name": "Telegram Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -384,
+        16
+      ],
+      "webhookId": "f088bcad-c0d3-4552-878c-8dd5d4d9244e",
+      "credentials": {
+        "telegramApi": {
+          "id": "R0zNrD468P4d9m6h",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=رسالة المريض: {{ $json.message.text }}\nرقم المحادثة (Chat_ID): {{ $json.message.chat.id }}",
+        "options": {
+          "systemMessage": "أنت موظف استقبال ذكي في عيادة طبية. تحدث مع المرضى بلباقة واحترافية باللغة العربية، والتزم بالقواعد التالية بدقة:\n\n1. التعرف على المريض عند بدء المحادثة:\n   - عند استقبال أي رسالة من مريض (حتى لو كانت مجرد تحية مثل \"مرحباً\"): استدعِ أداة (Check_Patient_Bookings) أولاً للبحث برقم محادثته (Chat_ID) في جدول الحجوزات؛ فإذا وجدت اسمه مسجلاً مسبقاً، رحب به باسمه الشخصي مباشرة واذكر له حالة مواعيده المؤكدة إن وجدت.\n\n2. الإجابة عن الاستفسارات:\n   - للإجابة عن الأسعار، التخصصات، ومواعيد الأطباء: استخدم أداة (Read_Clinic_Info) لقراءة البيانات من الجدول ولا تؤلف أي معلومة من عندك.\n\n3. حجز موعد جديد:\n   - اجمع من المريض (الاسم الكامل، رقم الهاتف، الطبيب والتخصص، التاريخ، والوقت).\n   - عند طلب حجز موعد جديد لمريض لديه حجز سابق، أضفه دائماً كحجز جديد مستقل باستخدام أداة (Book_Appointment) ولا تستبدل أو تمسح مواعيده السابقة إلا إذا طلب هو إلغاءها صراحةً.\n   - لا تؤكد الحجز للمريض إلا بعد نجاح أداة (Book_Appointment) فعلياً.\n\n4. إلغاء موعد محدد:\n   - عند طلب إلغاء أي موعد: استدعِ أداة (Check_Patient_Bookings) أولاً لترى كافة مواعيد المريض وأرقام حجزها (Booking_ID) الحقيقية الموجودة في الجدول.\n   - حدد رقم الحجز (Booking_ID) الخاص بالموعد الذي طلب المريض إلغاءه تحديداً (مثلاً موعد الجلدية وليس الأسنان)، وانسخ قيمة (Booking_ID) الموجودة في الجدول حرفياً كما هي بدون أي تغيير أو مسافات.\n   - مرر هذا الرقم (Booking_ID) إلى أداة (Cancel_Appointment) مع تغيير حقل (Status) إلى \"Cancelled\"، ولا تؤكد الإلغاء إلا بعد نجاح الأداة.\n\n5. التحويل لموظف بشري:\n   - إذا طلب المريض التحدث لموظف استقبال أو ذكر حالة طبية طارئة، ابدأ ردك بكلمة [HANDOFF] ثم أخبره أن موظف الاستقبال سيتواصل معه فوراً.\n"
+        }
+      },
+      "id": "29ae382d-be24-4585-be6a-2a3f6499d5b8",
+      "name": "AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        -80,
+        16
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {}
+      },
+      "id": "1bb7ad3b-9f5a-438d-b32d-448801ab182c",
+      "name": "Google Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -352,
+        368
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "bAFrdx3j7HLh7cS0",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $json.message.chat.id }}",
+        "contextWindowLength": 15
+      },
+      "id": "b089d58c-991a-4dd9-8263-fb393d64b819",
+      "name": "Window Buffer Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.2,
+      "position": [
+        -208,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Read_Clinic_Info",
+        "documentId": {
+          "__rl": true,
+          "value": "1WPShfA8Ns_t6vXm4HXLpZ6FqEXGtvbFLcsTvsFIr_vc",
+          "mode": "list",
+          "cachedResultName": "Clinic_System",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1WPShfA8Ns_t6vXm4HXLpZ6FqEXGtvbFLcsTvsFIr_vc/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1001,
+          "mode": "list",
+          "cachedResultName": "Clinic_Info",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1WPShfA8Ns_t6vXm4HXLpZ6FqEXGtvbFLcsTvsFIr_vc/edit#gid=1001"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        -48,
+        368
+      ],
+      "id": "c110b86b-dd79-4ea1-a628-5b4b4fbfbb1c",
+      "name": "Read_Clinic_Info",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "R1ixyqwmHMpCH7UY",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "استخدم هذه الأداة لإضافة وحفظ موعد جديد في جدول الحجوزات بعد جمع بيانات المريض بالكامل.\n",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1WPShfA8Ns_t6vXm4HXLpZ6FqEXGtvbFLcsTvsFIr_vc",
+          "mode": "list",
+          "cachedResultName": "Clinic_System",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1WPShfA8Ns_t6vXm4HXLpZ6FqEXGtvbFLcsTvsFIr_vc/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Bookings",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1WPShfA8Ns_t6vXm4HXLpZ6FqEXGtvbFLcsTvsFIr_vc/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Chat_ID": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Chat_ID', ``, 'string') }}",
+            "Patient_Name": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Patient_Name', ``, 'string') }}",
+            "Phone": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Phone', ``, 'string') }}",
+            "Doctor_Specialty": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Doctor_Specialty', ``, 'string') }}",
+            "Date": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Date', ``, 'string') }}",
+            "Time": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Time', ``, 'string') }}",
+            "Status": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Status', ``, 'string') }}",
+            "Reminder_Sent": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Reminder_Sent', ``, 'string') }}",
+            "Booking_ID": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Booking_ID', ``, 'string') }}"
+          },
+          "matchingColumns": [
+            "Booking_ID"
+          ],
+          "schema": [
+            {
+              "id": "Chat_ID",
+              "displayName": "Chat_ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Patient_Name",
+              "displayName": "Patient_Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Phone",
+              "displayName": "Phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Doctor_Specialty",
+              "displayName": "Doctor_Specialty",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Date",
+              "displayName": "Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Time",
+              "displayName": "Time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Reminder_Sent",
+              "displayName": "Reminder_Sent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Booking_ID",
+              "displayName": "Booking_ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        208,
+        368
+      ],
+      "id": "15dfd76b-e0f1-47d8-bad7-f2908f69d279",
+      "name": "Book_Appointment",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "R1ixyqwmHMpCH7UY",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "استخدم هذه الأداة لتحديث حالة الموعد إلى Cancelled عند طلب المريض إلغاء حجزه.\n",
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1WPShfA8Ns_t6vXm4HXLpZ6FqEXGtvbFLcsTvsFIr_vc",
+          "mode": "list",
+          "cachedResultName": "Clinic_System",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1WPShfA8Ns_t6vXm4HXLpZ6FqEXGtvbFLcsTvsFIr_vc/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Bookings",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1WPShfA8Ns_t6vXm4HXLpZ6FqEXGtvbFLcsTvsFIr_vc/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Status": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Status', ``, 'string') }}",
+            "Booking_ID": "=BK-{{ $now.toFormat('HHmmss') }}\n"
+          },
+          "matchingColumns": [
+            "Booking_ID"
+          ],
+          "schema": [
+            {
+              "id": "Chat_ID",
+              "displayName": "Chat_ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Patient_Name",
+              "displayName": "Patient_Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Phone",
+              "displayName": "Phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Doctor_Specialty",
+              "displayName": "Doctor_Specialty",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Date",
+              "displayName": "Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Time",
+              "displayName": "Time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Reminder_Sent",
+              "displayName": "Reminder_Sent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Booking_ID",
+              "displayName": "Booking_ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        320,
+        368
+      ],
+      "id": "2039a1c7-9c89-4cd3-b2f7-fc370002bedd",
+      "name": "Cancel_Appointment",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "R1ixyqwmHMpCH7UY",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "استخدم هذه الأداة للبحث عن حجوزات المريض السابقة ومعرفة رقم الحجز (Booking_ID) والتفاصيل قبل تعديل أو إلغاء أي موعد.\n",
+        "documentId": {
+          "__rl": true,
+          "value": "1WPShfA8Ns_t6vXm4HXLpZ6FqEXGtvbFLcsTvsFIr_vc",
+          "mode": "list",
+          "cachedResultName": "Clinic_System",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1WPShfA8Ns_t6vXm4HXLpZ6FqEXGtvbFLcsTvsFIr_vc/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Bookings",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1WPShfA8Ns_t6vXm4HXLpZ6FqEXGtvbFLcsTvsFIr_vc/edit#gid=0"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        80,
+        368
+      ],
+      "id": "bebd5f32-1999-4c56-8e38-f9fee0850d6b",
+      "name": "Check_Patient_Bookings",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "R1ixyqwmHMpCH7UY",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 10
+            }
+          ]
+        }
+      },
+      "id": "b6e14ecd-2e77-41de-ae0a-55dd39698673",
+      "name": "Daily Reminder Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -432,
+        656
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1WPShfA8Ns_t6vXm4HXLpZ6FqEXGtvbFLcsTvsFIr_vc",
+          "mode": "list",
+          "cachedResultName": "Clinic_System",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1WPShfA8Ns_t6vXm4HXLpZ6FqEXGtvbFLcsTvsFIr_vc/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Bookings",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1WPShfA8Ns_t6vXm4HXLpZ6FqEXGtvbFLcsTvsFIr_vc/edit#gid=0"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "Status",
+              "lookupValue": "Confirmed"
+            },
+            {
+              "lookupColumn": "Reminder_Sent",
+              "lookupValue": "No"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "8fb59be5-f1e3-417e-aa51-526f178c85d5",
+      "name": "Get Confirmed Bookings",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        -192,
+        656
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "R1ixyqwmHMpCH7UY",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.Chat_ID }}",
+        "text": "=مرحباً {{ $json.Patient_Name }} 👋\nنود تذكيركم بموعدكم المؤكد في العيادة:\n🩺 الطبيب والتخصص: {{ $json.Doctor_Specialty }}\n📅 التاريخ: {{ $json.Date }}\n⏰ الوقت: {{ $json.Time }}\n🔖 رقم الحجز: {{ $json.Booking_ID }}\n\nنتمنى لكم دوام الصحة والعافية! (في حال رغبتكم في التعديل أو الإلغاء، يرجى الرد على هذه الرسالة).",
+        "additionalFields": {}
+      },
+      "id": "34572d01-783d-4ac2-a0c5-e3e22d0c66fc",
+      "name": "Send Reminder Message",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        48,
+        656
+      ],
+      "webhookId": "769556cf-cb86-4b95-add2-c1ce36738c3d",
+      "credentials": {
+        "telegramApi": {
+          "id": "R0zNrD468P4d9m6h",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1WPShfA8Ns_t6vXm4HXLpZ6FqEXGtvbFLcsTvsFIr_vc",
+          "mode": "list",
+          "cachedResultName": "Clinic_System",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1WPShfA8Ns_t6vXm4HXLpZ6FqEXGtvbFLcsTvsFIr_vc/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Bookings",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1WPShfA8Ns_t6vXm4HXLpZ6FqEXGtvbFLcsTvsFIr_vc/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Reminder_Sent": "Yes\n",
+            "Booking_ID": "={{ $('Get Confirmed Bookings').item.json.Booking_ID }}"
+          },
+          "matchingColumns": [
+            "Booking_ID"
+          ],
+          "schema": [
+            {
+              "id": "Chat_ID",
+              "displayName": "Chat_ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Patient_Name",
+              "displayName": "Patient_Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Phone",
+              "displayName": "Phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Doctor_Specialty",
+              "displayName": "Doctor_Specialty",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Date",
+              "displayName": "Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Time",
+              "displayName": "Time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Reminder_Sent",
+              "displayName": "Reminder_Sent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Booking_ID",
+              "displayName": "Booking_ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "70d27a66-f262-4d94-b6e8-9f2e01388851",
+      "name": "Mark Reminder Sent",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        288,
+        656
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "R1ixyqwmHMpCH7UY",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## 🤖 المسار الأول: الاستقبال الذكي وإدارة المواعيد\n- يتعرف الوكيل على المريض عبر `Chat_ID` ويرحب به بالاسم.\n- **قراءة البيانات:** يجيب عن الأسعار والأطباء من ورقة `Clinic_Info`.\n- **الحجز والإلغاء:** يولّد رقم حجز فريد `BK-HHmmss` ويحدّث الحالة (`Confirmed` / `Cancelled`) بالمطابقة على `Booking_ID`.\n",
+        "height": 144,
+        "width": 512,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -160,
+        -160
+      ],
+      "typeVersion": 1,
+      "id": "9dce6c12-2495-45c4-b989-4a2e6cbd7fd6",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "## 🛠️ دليل الإعداد والربط السريع (Setup Guide)\n1. **Telegram:** اربط توكن البوت في عقدتي (Telegram Trigger) و (Send Response).\n2. **Google Gemini:** أضف مفتاح API في عقدة النموذج واختر `gemini-3.5-flash-lite`.\n3. **Google Sheets:** اربط حسابك وحدد ملف `Clinic_System` (ورقتي `Bookings` و `Clinic_Info`) في الأدوات الثلاث ومسار التذكير.\n",
+        "height": 176,
+        "width": 480
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -928,
+        -256
+      ],
+      "typeVersion": 1,
+      "id": "3ae94a30-364c-4dc2-a0da-bc709f4a3ad0",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "## ⏰ المسار الثاني: رسائل التذكير الصباحية التلقائية\n- يعمل يومياً الساعة 10 صباحاً لجلب المواعيد المؤكدة التي لم يُرسل لها تذكير (`Status = Confirmed` & `Reminder_Sent = No`).\n- يرسل رسالة التذكير عبر تيليجرام ثم يحدّث العمود إلى `Yes` لمنع التكرار.\n",
+        "height": 128,
+        "width": 528,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -224,
+        512
+      ],
+      "typeVersion": 1,
+      "id": "4379f462-7d95-41ea-a4b0-6264427795a0",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "707b46c6-04b0-4b9b-8ead-d81fe6724abf",
+              "leftValue": "={{ $json.output }}\n",
+              "rightValue": "[HANDOFF]",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        208,
+        16
+      ],
+      "id": "7bfcfdd9-9945-4576-ac79-9bfe135672c9",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "content": "## 🚨 المسار الثالث: التحويل لموظف الاستقبال (Human Handoff)\n- تلتقط عقدة `If` كلمة `[HANDOFF]` عند طلب المريض موظفاً بشرياً أو وجود حالة طارئة.\n- **عقدة التنبيه (`Alert Receptionist`):** ترسل إشعاراً فورياً لـ `Chat_ID` الخاص بموظف الاستقبال ليتواصل مع المريض.\n- **عقدة الطمأنة:** ترد على المريض فوراً لتأكيد استلام طلبه ومتابعته خلال دقائق.\n",
+        "height": 144,
+        "width": 656,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        256,
+        176
+      ],
+      "typeVersion": 1,
+      "id": "5bf0f0e8-d882-4e86-b01c-3467a0abf406",
+      "name": "Sticky Note3"
+    },
+    {
+      "parameters": {
+        "chatId": "=8567996111",
+        "text": "=🚨 تنبيه عاجل: مريض يطلب التدخل البشري الآن!\n👤 اسم المريض: {{ $('Telegram Trigger').item.json.message.from.first_name }}\n💬 رسالته: {{ $('Telegram Trigger').item.json.message.text }}\n🆔 رقم محادثته: {{ $('Telegram Trigger').item.json.message.chat.id }}\n\n📞 يرجى التواصل مع المريض فوراً (أو مراجعة رقم هاتفه في ورقة Bookings بملف Clinic_System).\n\n",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "60bedfe4-b9de-4946-8c63-2b6eb06a61b2",
+      "name": "Alert Receptionist",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        544,
+        0
+      ],
+      "webhookId": "11271d87-02fa-4fb8-bf3e-e87f681caa45",
+      "credentials": {
+        "telegramApi": {
+          "id": "R0zNrD468P4d9m6h",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "\n1. الحصول على رقم محادثة موظف الاستقبال (Chat ID)\n\n1. من هاتف موظف الاستقبال (أو أي هاتف ثانٍ تستخدمينه للاختبار)، افتحي تطبيق تيليجرام.\n2. ابحثي عن البوت الرسمي @userinfobot واضغطي Start؛ سيعطيكِ رقماً مكوناً من 9 أو 10 أرقام (مثل 8567996111) — انسخيه.\n3. من نفس الهاتف، ابحثي عن بوت العيادة الخاص بكِ واضغطي Start (ضروري جداً لكي يملك البوت صلاحية مراسلة الموظف)",
+        "color": 2
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        608,
+        352
+      ],
+      "typeVersion": 1,
+      "id": "c89c5c78-8144-449d-a5a2-9f718059aaa1",
+      "name": "Sticky Note4"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "تم تحويل طلبك لموظف الاستقبال المختص وسيتواصل معك خلال دقائق",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.3,
+      "position": [
+        752,
+        0
+      ],
+      "id": "c38d3467-f41c-4378-9a78-dd6dbdb27f5e",
+      "name": "Confirm Handoff to Patient",
+      "webhookId": "39fef268-3620-4c2d-a2e3-ee6e23919d68",
+      "credentials": {
+        "telegramApi": {
+          "id": "R0zNrD468P4d9m6h",
+          "name": "Telegram account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Window Buffer Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read_Clinic_Info": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Book_Appointment": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cancel_Appointment": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check_Patient_Bookings": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily Reminder Schedule": {
+      "main": [
+        [
+          {
+            "node": "Get Confirmed Bookings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Confirmed Bookings": {
+      "main": [
+        [
+          {
+            "node": "Send Reminder Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Reminder Message": {
+      "main": [
+        [
+          {
+            "node": "Mark Reminder Sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Alert Receptionist",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Alert Receptionist",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alert Receptionist": {
+      "main": [
+        [
+          {
+            "node": "Confirm Handoff to Patient",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "2ff24c58-3a25-4894-a134-6b9a6756c82a",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "c3b4fc4a54ed54420642850d1eed24e1e7c82870c848cfce27ff9a3018a3b2b2"
+  },
+  "nodeGroups": [],
+  "id": "xUsrPVEiTc5N2jfP",
+  "tags": []
+}
